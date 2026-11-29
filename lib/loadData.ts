@@ -203,12 +203,12 @@ export function loadRegions(): Region[] {
     const recommendation =
       losGap > 0
         ? {
-            action: `Pilot structured morning discharge huddles across high-stay wards in ${item.name} (${item.areaType}) to test closing the ${losGap.toFixed(1)}-day stay gap while accounting for ${item.vacancyRate.toFixed(1)}% clinical vacancies.`,
-            benchmark: `Compare discharge timing and patient case mix against ${peer.id} (${peer.name}, ${peer.averageLengthOfStay.toFixed(1)}-day average stay, ${peer.readmissionRate.toFixed(1)}% 30-day readmissions) before setting ward targets.`,
+            action: `${item.name} is losing ${wastedBedDaysPerYear.toLocaleString("en-GB")} bed-days a year because average hospital stays run ${losGap.toFixed(1)} days longer than ${peer.name}. Start by testing earlier morning discharges on two wards for 6 weeks while watching ${item.vacancyRate.toFixed(1)}% staff vacancies.`,
+            benchmark: `${peer.name} (${peer.id}) gets patients home in ${peer.averageLengthOfStay.toFixed(1)} days (${peer.readmissionRate.toFixed(1)}% return within 30 days) — check how they handle discharges and patient mix first.`,
           }
         : {
-            action: `Maintain current discharge pathways in ${item.name} (${item.areaType}) and focus multidisciplinary reviews on 30-day readmissions (${item.readmissionRate.toFixed(1)}%) under ${item.vacancyRate.toFixed(1)}% clinical vacancies.`,
-            benchmark: `${item.name} already matches the shortest UK average stay (${item.averageLengthOfStay.toFixed(1)} days); compare readmission drivers with ${peer.id} (${peer.name}, ${peer.readmissionRate.toFixed(1)}% readmissions).`,
+            action: `${item.name} already matches the shortest hospital stay in the UK (${item.averageLengthOfStay.toFixed(1)} days). Focus on cutting the ${item.readmissionRate.toFixed(1)}% of patients returning within 30 days and trimming wasted medicines while watching ${item.vacancyRate.toFixed(1)}% staff vacancies.`,
+            benchmark: `${peer.name} (${peer.id}) has ${peer.readmissionRate.toFixed(1)}% of patients returning within 30 days — compare discharge follow-up and patient mix first.`,
           };
 
     return {

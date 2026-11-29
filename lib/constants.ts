@@ -21,14 +21,14 @@ export const MEDICINES_EMISSIONS_SHARE = 0.25;
 export const WASTED_MEDICINES_EMISSIONS_SHARE = 0.0226;
 
 export const SOURCE_TAGS = {
-  synthetic: "Synthetic (10Alytics)",
-  syntheticKpi: "Synthetic — 10Alytics",
-  medicines: "External — Public NHS/York",
-  carbon: "External — Greener NHS",
+  synthetic: "Synthetic data (10Alytics)",
+  syntheticKpi: "Synthetic data — 10Alytics",
+  medicines: "Public NHS / York figures",
+  carbon: "Greener NHS figures",
 } as const;
 
 export const MEDICINES_ASSUMPTIONS_NOTE =
-  "Medicines spend is apportioned from UK-level NHS/York figures by regional population. (Medicine waste is apportioned from the published UK £300m waste and 25% NHS emissions figures.)";
-export const DATA_BADGE = "Data: Synthetic (10Alytics) + External (Public NHS)";
+  "Estimated from published UK figures (£300M wasted NHS medicines and 25% of NHS emissions), scaled by this region's share of the UK population.";
+export const DATA_BADGE = "Data: Synthetic UK data (10Alytics) + Public NHS figures";
 export const DECISION_CAVEAT =
-  "Note: Observational patterns show correlation, not proven causation. Human review required before execution.";
+  "Note: These numbers show patterns, not proof of cause. A real person must review before acting.";

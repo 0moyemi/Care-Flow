@@ -56,21 +56,22 @@ function buildFallbackPlan(payload: CopilotRequest): CopilotResponse {
   const stayGap = Math.max(0, region.averageLengthOfStay - peer.averageLengthOfStay);
 
   const action =
-    region.recommendation?.action ||
-    (stayGap > 0
-      ? `Pilot structured morning discharge reviews in ${region.name} (${region.id}) to address the ${stayGap.toFixed(1)}-day stay gap while accounting for ${region.vacancyRate.toFixed(1)}% clinical vacancies.`
-      : `Maintain discharge pathways in ${region.name} (${region.id}) and review 30-day readmissions (${region.readmissionRate.toFixed(1)}%) under ${region.vacancyRate.toFixed(1)}% clinical vacancies.`);
+    stayGap > 0
+      ? `${region.name} (${region.id}) is losing ${formatNumber(region.wastedBedDaysPerYear)} bed-days a year. Cutting stays to ${targetStay.toFixed(1)} days and wasted medicines by ${medicineCut}% can treat +${formatNumber(impact.extraPatients)} more patients, save ${formatCurrency(impact.moneySaved)}, and cut ${formatNumber(impact.carbonAvoided)} t CO2e a year. Start by testing earlier morning discharges on two wards for 6 weeks.`
+      : `${region.name} (${region.id}) already matches the shortest UK hospital stay (${region.averageLengthOfStay.toFixed(1)} days). Cutting wasted medicines by ${medicineCut}% can still save ${formatCurrency(impact.moneySaved)} and cut ${formatNumber(impact.carbonAvoided)} t CO2e a year. Start by checking medicine returns and discharge follow-up on two wards for 6 weeks.`;
 
-  const benchmark =
-    region.recommendation?.benchmark ||
-    `Use ${peer.id} (${peer.name}, ${peer.averageLengthOfStay.toFixed(1)}-day average stay, ${peer.readmissionRate.toFixed(1)}% readmissions) as a comparator and check patient case mix before setting ward targets.`;
+  const benchmark = `${peer.name} (${peer.id}) gets patients home in ${peer.averageLengthOfStay.toFixed(1)} days (${peer.readmissionRate.toFixed(1)}% return within 30 days) — check how they handle discharges and patient mix first.`;
 
-  const impactBullet = `Annual estimate at ${targetStay.toFixed(1)}-day stay target and ${medicineCut}% medicine waste cut: +${formatNumber(impact.extraPatients)} extra patients (${formatNumber(impact.bedDaysRecovered)} bed-days recovered) · ${formatCurrency(impact.moneySaved)} saved · ${formatNumber(impact.carbonAvoided)} t CO2e avoided.`;
+  const bullets = [
+    `Payoff: Treat +${formatNumber(impact.extraPatients)} more patients (${formatNumber(impact.bedDaysRecovered)} bed-days freed), save ${formatCurrency(impact.moneySaved)}, and cut ${formatNumber(impact.carbonAvoided)} t CO2e each year.`,
+    `First step: Test earlier morning discharges and a simple medicine-waste check on two wards for 6 weeks without overloading staff (${region.vacancyRate.toFixed(1)}% staff vacancies).`,
+    `Check first: Compare how ${peer.name} (${peer.id}, ${peer.averageLengthOfStay.toFixed(1)}-day stay, ${peer.readmissionRate.toFixed(1)}% returning in 30 days) runs discharges and check patient mix — numbers show patterns, not proof.`,
+  ];
 
   return {
     action,
     benchmark,
-    bullets: [action, benchmark, impactBullet],
+    bullets,
     source: "fallback",
   };
 }
@@ -135,26 +136,30 @@ export async function POST(request: Request) {
   const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-haiku-5-5";
 
   const systemPrompt = [
-    "You are an NHS and regional health operations advisor supporting human managers.",
-    "STRICT RULE: Use ONLY the exact numbers provided in the user message. NEVER invent, extrapolate, or modify any figures, percentages, bed counts, or savings.",
-    "Frame regional comparisons carefully as observational correlation, never proven causation, and note case-mix and local clinical review where relevant.",
+    "Write in dumb-simple, everyday English that a busy hospital boss can read in 10 seconds.",
+    "Use ZERO corporate or medical jargon. Never use words like copilot, multidisciplinary, pathways, acuity, escalation frameworks, audit log, stakeholders, or synergy.",
+    "STRICT RULE: Use ONLY the exact numbers provided in the user message. NEVER invent, guess, or alter any figures.",
+    "Always note that regional numbers show patterns, not proof of cause, and require a real manager to check local patient mix first.",
     'Return ONLY raw valid JSON (no markdown fences, no commentary) with this exact shape: {"action": "...", "benchmark": "...", "bullets": ["...", "...", "..."]}.',
-    "Make each bullet concise (one crisp sentence): bullet 1 = recommended operational pilot/intervention accounting for vacancies; bullet 2 = why the peer is a useful benchmark and what local factors to check first; bullet 3 = exact projected annual impact using the provided figures.",
+    "Follow this exact order:",
+    '1. "action": State the pain and payoff first, then the simple fix in 2–3 short plain sentences (e.g., "Region 09 is losing 970,195 bed-days a year. Cutting stays to 6.9 days treats 70,304 more patients and saves £4.0M. Start by testing earlier morning discharges on two wards for 6 weeks.").',
+    '2. "benchmark": One plain-English sentence on why to look at the best peer region and what to check first (e.g., "Region 05 gets patients home in 6.3 days — check how they handle discharges and patient mix first.").',
+    '3. "bullets": Exactly 3 short, concrete, jargon-free bullets in this order: [1] Outcome/Payoff using the exact provided numbers, [2] First Step (small practical trial factoring in staff vacancies), [3] What to Check First (patient mix, peer discharge habits, and that patterns are not proof).',
   ].join(" ");
 
   const userPrompt = [
-    "Provided regional simulation data (use ONLY these numbers):",
+    "Provided regional numbers (use ONLY these exact numbers):",
     `- Selected Region: ${region.id} (${region.name}, area type: ${region.areaType})`,
-    `- Selected Average Length of Stay: ${region.averageLengthOfStay.toFixed(1)} days`,
-    `- Selected 30-Day Readmission Rate: ${region.readmissionRate.toFixed(1)}%`,
-    `- Selected Clinical Vacancy Rate: ${region.vacancyRate.toFixed(1)}%`,
-    `- Selected Estimated Wasted Bed-Days / Year: ${formatNumber(region.wastedBedDaysPerYear)}`,
-    `- Benchmark Peer: ${peer.id} (${peer.name})`,
-    `- Peer Average Length of Stay: ${peer.averageLengthOfStay.toFixed(1)} days (gap: ${stayGap >= 0 ? "+" : ""}${stayGap.toFixed(1)} days)`,
-    `- Peer 30-Day Readmission Rate: ${peer.readmissionRate.toFixed(1)}%`,
-    `- Selected Target Length of Stay: ${targetStay.toFixed(1)} days`,
-    `- Selected Medicine Waste Reduction: ${medicineCut}%`,
-    `- Pre-calculated Annual Impact: ${formatNumber(impact.bedDaysRecovered)} bed-days recovered, +${formatNumber(impact.extraPatients)} extra patients treated, ${formatCurrency(impact.moneySaved)} saved, ${formatNumber(impact.carbonAvoided)} t CO2e avoided`,
+    `- Average hospital stay right now: ${region.averageLengthOfStay.toFixed(1)} days`,
+    `- Patients returning within 30 days: ${region.readmissionRate.toFixed(1)}%`,
+    `- Staff vacancies: ${region.vacancyRate.toFixed(1)}%`,
+    `- Wasted bed-days / year: ${formatNumber(region.wastedBedDaysPerYear)}`,
+    `- Best peer to compare with: ${peer.id} (${peer.name})`,
+    `- Peer average hospital stay: ${peer.averageLengthOfStay.toFixed(1)} days (difference: ${stayGap >= 0 ? "+" : ""}${stayGap.toFixed(1)} days)`,
+    `- Peer patients returning within 30 days: ${peer.readmissionRate.toFixed(1)}%`,
+    `- Target hospital stay tested: ${targetStay.toFixed(1)} days`,
+    `- Medicine waste cut tested: ${medicineCut}%`,
+    `- Calculated yearly payoff: ${formatNumber(impact.bedDaysRecovered)} bed-days freed, +${formatNumber(impact.extraPatients)} extra patients treated, ${formatCurrency(impact.moneySaved)} saved, ${formatNumber(impact.carbonAvoided)} t CO2e saved`,
   ].join("\n");
 
   const controller = new AbortController();
